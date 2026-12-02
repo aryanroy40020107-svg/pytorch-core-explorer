@@ -1,0 +1,57 @@
+name: Build and Deploy PyTorch Core Explorer
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout script repository
+        uses: actions/checkout@v4
+
+      - name: Sparse-checkout PyTorch Core Milestones (v0.1.12 -> v1.0.0 -> Latest)
+        run: |
+          mkdir -p /tmp/repos
+          PT_HOST="github.com"
+          PT_PATH="pytorch/pytorch.git"
+          PT_REPO="https://${PT_HOST}/${PT_PATH}"
+
+          git clone --depth 1 --filter=blob:none --sparse --branch "v0.1.12" "$PT_REPO" "/tmp/repos/pytorch-v0.1.12"
+          git -C "/tmp/repos/pytorch-v0.1.12" sparse-checkout set \
+            torch/autograd \
+            torch/nn/modules \
+            torch/optim
+
+          git clone --depth 1 --filter=blob:none --sparse --branch "v1.0.0" "$PT_REPO" "/tmp/repos/pytorch-v1.0.0"
+          git -C "/tmp/repos/pytorch-v1.0.0" sparse-checkout set \
+            c10/core \
+            aten/src/ATen/core \
+            torch/csrc/autograd
+
+          git clone --depth 1 --filter=blob:none --sparse "$PT_REPO" "/tmp/repos/pytorch-latest"
+          git -C "/tmp/repos/pytorch-latest" sparse-checkout set \
+            c10/core \
+            aten/src/ATen/core \
+            aten/src/ATen/native/cpu \
+            aten/src/ATen/native/LinearAlgebra.cpp \
+            torch/csrc/autograd
+
+      - name: Generate Multi-Version Clickable HTML
+        run: |
+          python3 build_html.py /tmp/repos /tmp/site
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: /tmp/site
+
+      - name: Deploy to GitHub Pages
+        uses: actions/deploy-pages@v4
