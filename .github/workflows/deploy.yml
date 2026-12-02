@@ -37,7 +37,7 @@ jobs:
             torch/csrc/autograd
 
           git clone --depth 1 --filter=blob:none --sparse "$PT_REPO" "/tmp/repos/pytorch-latest"
-          git -C "/tmp/repos/pytorch-latest" sparse-checkout set \
+          git -C "/tmp/repos/pytorch-latest" sparse-checkout set --no-cone \
             c10/core \
             aten/src/ATen/core \
             aten/src/ATen/native/cpu \
